@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --guzo-green: #006B3C;
+    --guzo-green-dark: #004D2C;
+    --guzo-gold: #F5C242;
+    --guzo-red: #D62828;
+    --guzo-white: #FFFFFF;
+    --guzo-bg: #F5F7F6;
+    --guzo-ink: #182822;
+    --guzo-muted: #66736D;
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #F5F7F6;
+    color: #182822;
+    line-height: 1.5;
+  }
+
+  /* Ensure Ethiopic text has generous line-height and zero clipping */
+  [lang="am"], .font-ethiopic {
+    font-family: 'Noto Sans Ethiopic', 'Plus Jakarta Sans', 'Inter', sans-serif;
+    line-height: 1.65;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #EDF1EE;
+}
+::-webkit-scrollbar-thumb {
+  background: #C3CEC8;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #006B3C;
+}
+
+/* Ticket perforated tear line */
+.ticket-perforation {
+  background-image: radial-gradient(circle at 0 50%, #F5F7F6 10px, transparent 10.5px),
+    radial-gradient(circle at 100% 50%, #F5F7F6 10px, transparent 10.5px);
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-ticket {
+    box-shadow: none !important;
+    border: 1px solid #D1D9D4 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+}
