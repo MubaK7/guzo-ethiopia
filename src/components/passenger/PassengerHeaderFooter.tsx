@@ -282,15 +282,6 @@ export const PassengerFooter: React.FC = () => {
                 {t(lang, 'navBusCompanies')}
               </button>
             </li>
-            <li>
-              <button
-                type="button"
-                onClick={() => setPassengerPage('company-register')}
-                className="hover:text-white cursor-pointer"
-              >
-                {t(lang, 'registerCompanyBtn')}
-              </button>
-            </li>
           </ul>
         </div>
 

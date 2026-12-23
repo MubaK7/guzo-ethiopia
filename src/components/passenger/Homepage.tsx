@@ -445,33 +445,6 @@ export const Homepage: React.FC = () => {
           ))}
         </div>
       </section>
-
-      {/* Operator Partner Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-4">
-        <div className="rounded-3xl bg-gradient-to-r from-[#004D2C] via-[#006B3C] to-[#0B4F35] p-8 sm:p-10 text-white flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-lg">
-          <div className="max-w-2xl">
-            <span className="inline-block px-3 py-1 rounded-full bg-[#F5C242] text-[#182822] text-xs font-extrabold mb-3">
-              {lang === 'am' ? 'ለአውቶቡስ ኩባንያዎች' : 'FOR BUS OPERATORS'}
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold">{t(lang, 'partnerCtaTitle')}</h2>
-            <p className="mt-2 text-sm sm:text-base text-emerald-50/90">
-              {t(lang, 'partnerCtaSub')}
-            </p>
-          </div>
-          <Button
-            variant="gold"
-            size="lg"
-            onClick={() => {
-              setPassengerPage('company-register');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="shrink-0"
-          >
-            <span>{t(lang, 'registerCompanyBtn')}</span>
-            <ArrowRight className="h-4 w-4" />
-          </Button>
-        </div>
-      </section>
     </div>
   );
 };
