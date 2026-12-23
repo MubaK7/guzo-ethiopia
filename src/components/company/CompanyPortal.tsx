@@ -58,6 +58,7 @@ const SIDEBAR_ITEMS: { id: CompanyTab; label: string; icon: React.ReactNode }[] 
 export const CompanyPortal: React.FC = () => {
   const {
     lang,
+    setLang,
     companies,
     activeCompanyId,
     setActiveCompanyId,
@@ -1067,7 +1068,29 @@ export const CompanyPortal: React.FC = () => {
               </p>
             </div>
           </div>
-          <StatusBadge status={company.status} />
+          <div className="flex items-center gap-2.5">
+            <div className="flex items-center bg-[#F5F7F6] border border-[#E2E8E4] rounded-lg p-0.5">
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
+                  lang === 'en' ? 'bg-[#006B3C] text-white' : 'text-[#66736D] hover:text-[#182822]'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('am')}
+                className={`px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
+                  lang === 'am' ? 'bg-[#006B3C] text-white' : 'text-[#66736D] hover:text-[#182822]'
+                }`}
+              >
+                አማ
+              </button>
+            </div>
+            <StatusBadge status={company.status} />
+          </div>
         </header>
 
         <main className="p-4 sm:p-6 max-w-7xl w-full mx-auto">{renderContent()}</main>

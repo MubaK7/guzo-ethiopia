@@ -3,7 +3,6 @@ import { AppProvider, useApp } from './context/AppContext';
 import {
   PassengerFooter,
   PassengerHeader,
-  PortalTopSwitcher,
 } from './components/passenger/PassengerHeaderFooter';
 import { Homepage } from './components/passenger/Homepage';
 import { SearchResultsPage } from './components/passenger/SearchResultsPage';
@@ -63,7 +62,6 @@ const AppShell: React.FC = () => {
 
   return (
     <div lang={lang} className="min-h-screen flex flex-col bg-[#F5F7F6] text-[#182822]">
-      <PortalTopSwitcher />
       {portal === 'passenger' && (
         <>
           <PassengerHeader />

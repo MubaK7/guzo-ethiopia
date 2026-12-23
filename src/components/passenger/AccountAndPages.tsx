@@ -382,7 +382,7 @@ export const AccountPage: React.FC = () => {
 };
 
 export const CompanyRegisterPage: React.FC = () => {
-  const { lang, registerCompany, setPortal, setActiveCompanyId } = useApp();
+  const { lang, registerCompany, setActiveCompanyId, setPassengerPage } = useApp();
   const [companyName, setCompanyName] = useState('');
   const [companyNameAm, setCompanyNameAm] = useState('');
   const [regNumber, setRegNumber] = useState('ET-MOT-2026-');
@@ -462,10 +462,10 @@ export const CompanyRegisterPage: React.FC = () => {
             Application Submitted — Status: Pending
           </h2>
           <p className="text-sm text-[#66736D] max-w-md mx-auto mt-2">
-            Our platform administration team will review your business documents. Switch to the Admin Dashboard to approve it live.
+            Our platform administration team will review your business documents and notify you once your operator account is approved.
           </p>
           <div className="mt-5 flex justify-center gap-3">
-            <Button onClick={() => setPortal('admin')}>Open Admin Approvals</Button>
+            <Button onClick={() => setPassengerPage('home')}>Back to Homepage</Button>
             <Button variant="outline" onClick={() => setSubmitted(false)}>
               Register Another
             </Button>
