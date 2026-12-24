@@ -101,10 +101,19 @@ const getInitialPortalFromUrl = (): PortalType => {
   return 'passenger';
 };
 
+const getInitialPassengerPageFromUrl = (): PassengerPage => {
+  if (typeof window === 'undefined') return 'home';
+  const path = window.location.pathname.toLowerCase();
+  if (path.startsWith('/register-company') || path.startsWith('/partner')) {
+    return 'company-register';
+  }
+  return 'home';
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [lang, setLang] = useState<Language>('en');
   const [portal, setPortalState] = useState<PortalType>(getInitialPortalFromUrl);
-  const [passengerPage, setPassengerPage] = useState<PassengerPage>('home');
+  const [passengerPage, setPassengerPage] = useState<PassengerPage>(getInitialPassengerPageFromUrl);
 
   const setPortal = (nextPortal: PortalType) => {
     setPortalState(nextPortal);
@@ -122,7 +131,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   React.useEffect(() => {
-    const onPopState = () => setPortalState(getInitialPortalFromUrl());
+    const onPopState = () => {
+      setPortalState(getInitialPortalFromUrl());
+      setPassengerPage(getInitialPassengerPageFromUrl());
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
