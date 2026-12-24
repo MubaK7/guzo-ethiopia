@@ -3,7 +3,9 @@ import {
   Booking,
   BusCompany,
   BusVehicle,
+  CityInfo,
   CompanyApprovalStatus,
+  CompanyPaymentAccount,
   Departure,
   Language,
   PassengerFormEntry,
@@ -16,6 +18,7 @@ import {
   UserAccount,
 } from '../types';
 import {
+  CITIES,
   COMMISSION_PER_TICKET_ETB,
   INITIAL_BOOKINGS,
   INITIAL_COMPANIES,
@@ -57,6 +60,7 @@ interface AppContextValue {
   setActiveBookingId: (id: string | null) => void;
 
   // Domain Data
+  cities: CityInfo[];
   companies: BusCompany[];
   vehicles: BusVehicle[];
   routes: RouteDef[];
@@ -80,10 +84,13 @@ interface AppContextValue {
   requestCancellation: (bookingId: string) => void;
   registerCompany: (data: Omit<BusCompany, 'id' | 'status' | 'rating' | 'joinedDate'>) => BusCompany;
   updateCompanyStatus: (companyId: string, status: CompanyApprovalStatus) => void;
+  updateCompanyPaymentAccounts: (companyId: string, accounts: CompanyPaymentAccount[]) => void;
+  addCity: (city: Omit<CityInfo, 'id' | 'popularRoutesCount'>) => CityInfo;
   addVehicle: (vehicle: Omit<BusVehicle, 'id'>) => void;
   addRoute: (route: Omit<RouteDef, 'id'>) => void;
   toggleRouteActive: (routeId: string) => void;
   addDeparture: (dep: Omit<Departure, 'id' | 'seats'>) => void;
+  updateDeparture: (depId: string, patch: Partial<Departure>) => void;
   toggleDeparturePublished: (depId: string) => void;
   markPayoutCompleted: (payoutId: string) => void;
   resolveSupportTicket: (ticketId: string) => void;
@@ -101,19 +108,10 @@ const getInitialPortalFromUrl = (): PortalType => {
   return 'passenger';
 };
 
-const getInitialPassengerPageFromUrl = (): PassengerPage => {
-  if (typeof window === 'undefined') return 'home';
-  const path = window.location.pathname.toLowerCase();
-  if (path.startsWith('/register-company') || path.startsWith('/partner')) {
-    return 'company-register';
-  }
-  return 'home';
-};
-
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [lang, setLang] = useState<Language>('en');
   const [portal, setPortalState] = useState<PortalType>(getInitialPortalFromUrl);
-  const [passengerPage, setPassengerPage] = useState<PassengerPage>(getInitialPassengerPageFromUrl);
+  const [passengerPage, setPassengerPage] = useState<PassengerPage>('home');
 
   const setPortal = (nextPortal: PortalType) => {
     setPortalState(nextPortal);
@@ -133,7 +131,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   React.useEffect(() => {
     const onPopState = () => {
       setPortalState(getInitialPortalFromUrl());
-      setPassengerPage(getInitialPassengerPageFromUrl());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -151,6 +148,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [passengerEntries, setPassengerEntries] = useState<PassengerFormEntry[]>([]);
   const [activeBookingId, setActiveBookingId] = useState<string | null>('bk-101');
 
+  const [cities, setCities] = useState<CityInfo[]>(CITIES);
   const [companies, setCompanies] = useState<BusCompany[]>(INITIAL_COMPANIES);
   const [vehicles, setVehicles] = useState<BusVehicle[]>(INITIAL_VEHICLES);
   const [routes, setRoutes] = useState<RouteDef[]>(INITIAL_ROUTES);
@@ -348,6 +346,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
+  const updateCompanyPaymentAccounts = (
+    companyId: string,
+    accounts: CompanyPaymentAccount[]
+  ) => {
+    setCompanies((prev) =>
+      prev.map((c) => (c.id === companyId ? { ...c, paymentAccounts: accounts } : c))
+    );
+  };
+
+  const addCity = (city: Omit<CityInfo, 'id' | 'popularRoutesCount'>): CityInfo => {
+    const id = city.nameEn.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `city-${Date.now()}`;
+    const existing = cities.find((c) => c.id === id);
+    if (existing) return existing;
+    const created: CityInfo = {
+      ...city,
+      id,
+      popularRoutesCount: 1,
+    };
+    setCities((prev) => [...prev, created]);
+    return created;
+  };
+
   const addVehicle = (vehicle: Omit<BusVehicle, 'id'>) => {
     setVehicles((prev) => [{ ...vehicle, id: `bus-${Date.now()}` }, ...prev]);
   };
@@ -369,6 +389,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       seats: generate50Seats([], [], []),
     };
     setDepartures((prev) => [created, ...prev]);
+  };
+
+  const updateDeparture = (depId: string, patch: Partial<Departure>) => {
+    setDepartures((prev) =>
+      prev.map((d) => (d.id === depId ? { ...d, ...patch } : d))
+    );
   };
 
   const toggleDeparturePublished = (depId: string) => {
@@ -416,6 +442,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setPassengerEntries,
         activeBookingId,
         setActiveBookingId,
+        cities,
         companies,
         vehicles,
         routes,
@@ -432,10 +459,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         requestCancellation,
         registerCompany,
         updateCompanyStatus,
+        updateCompanyPaymentAccounts,
+        addCity,
         addVehicle,
         addRoute,
         toggleRouteActive,
         addDeparture,
+        updateDeparture,
         toggleDeparturePublished,
         markPayoutCompleted,
         resolveSupportTicket,

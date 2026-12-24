@@ -79,6 +79,13 @@ export interface CityInfo {
   popularRoutesCount: number;
 }
 
+export interface CompanyPaymentAccount {
+  provider: PaymentMethodId;
+  accountName: string;
+  accountNumber: string;
+  enabled: boolean;
+}
+
 export interface BusCompany {
   id: string;
   name: string;
@@ -98,6 +105,7 @@ export interface BusCompany {
   rating: number;
   routesCovered: string[];
   documents: { name: string; verified: boolean; uploadedAt: string }[];
+  paymentAccounts?: CompanyPaymentAccount[];
   joinedDate: string;
 }
 
@@ -144,13 +152,15 @@ export interface Departure {
   originCityId: string;
   destCityId: string;
   date: string; // YYYY-MM-DD
+  boardingTime?: string; // e.g. '05:00'
   departureTime: string; // e.g. '05:30'
   arrivalTime: string; // e.g. '15:00'
   durationTextEn: string;
   durationTextAm: string;
   departureStationEn: string;
   departureStationAm: string;
-  priceEtb: number;
+  baseFareEtb?: number; // Company share before 50 ETB Guzo commission
+  priceEtb: number; // Passenger ticket price = baseFareEtb + 50 ETB commission
   category: BusCategory;
   amenities: string[];
   published: boolean;

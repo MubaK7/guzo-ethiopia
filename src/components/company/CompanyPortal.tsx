@@ -20,13 +20,11 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
-  CITIES,
   COMMISSION_PER_TICKET_ETB,
   TODAY_ISO,
   formatEtb,
-  getCityName,
 } from '../../data/mockData';
-import { BusCategory, CompanyTab, SeatRecord } from '../../types';
+import { BusCategory, CompanyPaymentAccount, CompanyTab, PaymentMethodId, SeatRecord } from '../../types';
 import {
   AlertBanner,
   BrandLogo,
@@ -38,6 +36,8 @@ import {
   StatusBadge,
 } from '../DesignSystem';
 import { SeatMap50 } from '../SeatMap50';
+import { CompanyAuthGate } from './CompanyAuthGate';
+import { PAYMENT_PROVIDERS, PaymentProviderBadge } from '../PaymentLogos';
 
 const SIDEBAR_ITEMS: { id: CompanyTab; label: string; icon: React.ReactNode }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -59,6 +59,8 @@ export const CompanyPortal: React.FC = () => {
   const {
     lang,
     setLang,
+    cities,
+    addCity,
     companies,
     activeCompanyId,
     setActiveCompanyId,
@@ -71,12 +73,21 @@ export const CompanyPortal: React.FC = () => {
     addRoute,
     toggleRouteActive,
     addDeparture,
+    updateDeparture,
     toggleDeparturePublished,
     recordStationSale,
+    updateCompanyPaymentAccounts,
   } = useApp();
 
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [tab, setTab] = useState<CompanyTab>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const getCityName = (cityId: string, l: 'en' | 'am') => {
+    const c = cities.find((x) => x.id === cityId);
+    if (!c) return cityId;
+    return l === 'am' ? c.nameAm : c.nameEn;
+  };
 
   const company =
     companies.find((c) => c.id === activeCompanyId) || companies[0];
@@ -107,16 +118,48 @@ export const CompanyPortal: React.FC = () => {
   const [newModel, setNewModel] = useState('Yutong ZK6122H9 Executive');
   const [newCat, setNewCat] = useState<BusCategory>('VIP Executive');
 
+  // New town/city form
+  const [newCityNameEn, setNewCityNameEn] = useState('');
+  const [newCityNameAm, setNewCityNameAm] = useState('');
+  const [newCityRegion, setNewCityRegion] = useState('');
+  const [newCityStation, setNewCityStation] = useState('');
+  const [citySavedMsg, setCitySavedMsg] = useState<string | null>(null);
+
   // Route form
   const [rtOrigin, setRtOrigin] = useState('addis-ababa');
-  const [rtDest, setRtDest] = useState('bahir-dar');
+  const [rtDest, setRtDest] = useState('jimma');
   const [rtStation, setRtStation] = useState('Lamberet Terminal Gate 4');
-  const [rtHours, setRtHours] = useState(9.5);
+  const [rtHours, setRtHours] = useState(6.5);
 
-  // Departure form
+  // Departure form (Company Base Fare + 50 ETB Guzo Commission = Passenger Price)
+  const [depRouteId, setDepRouteId] = useState('');
   const [depDate, setDepDate] = useState(TODAY_ISO);
-  const [depTime, setDepTime] = useState('06:30');
-  const [depPrice, setDepPrice] = useState(1400);
+  const [depBoardingTime, setDepBoardingTime] = useState('05:30');
+  const [depTime, setDepTime] = useState('06:00');
+  const [depArrivalTime, setDepArrivalTime] = useState('12:30');
+  const [depBaseFare, setDepBaseFare] = useState(1950);
+  const [editingDepId, setEditingDepId] = useState<string | null>(null);
+  const [editBoarding, setEditBoarding] = useState('05:30');
+  const [editDeparture, setEditDeparture] = useState('06:00');
+  const [editArrival, setEditArrival] = useState('12:30');
+  const [editBaseFare, setEditBaseFare] = useState(1950);
+
+  // Payment accounts state
+  const [paymentSavedMsg, setPaymentSavedMsg] = useState<string | null>(null);
+  const defaultPaymentAccounts: CompanyPaymentAccount[] =
+    company.paymentAccounts ||
+    PAYMENT_PROVIDERS.map((p) => ({
+      provider: p.id as PaymentMethodId,
+      accountName: company.name,
+      accountNumber:
+        p.id === 'telebirr'
+          ? company.phone
+          : p.id === 'cbe'
+          ? '1000284910294'
+          : '',
+      enabled: p.id === 'telebirr' || p.id === 'cbe',
+    }));
+  const [draftPayments, setDraftPayments] = useState<CompanyPaymentAccount[]>(defaultPaymentAccounts);
 
   // Metrics
   const metrics = useMemo(() => {
@@ -433,6 +476,98 @@ export const CompanyPortal: React.FC = () => {
     if (tab === 'routes') {
       return (
         <div className="space-y-6">
+          {citySavedMsg && (
+            <AlertBanner
+              type="success"
+              message={citySavedMsg}
+              action={
+                <Button variant="ghost" size="sm" onClick={() => setCitySavedMsg(null)}>
+                  Dismiss
+                </Button>
+              }
+            />
+          )}
+
+          {/* Add New Town / City */}
+          <Card className="border-l-4 border-l-[#F5C242]">
+            <h2 className="text-lg font-extrabold text-[#182822] mb-1">
+              Add New Town / City
+            </h2>
+            <p className="text-xs text-[#66736D] mb-4">
+              Add any new Ethiopian city or town your buses serve so you can attach routes and departures immediately.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newCityNameEn.trim()) return;
+                const created = addCity({
+                  nameEn: newCityNameEn.trim(),
+                  nameAm: newCityNameAm.trim() || newCityNameEn.trim(),
+                  regionEn: newCityRegion.trim() || 'Ethiopia',
+                  regionAm: newCityRegion.trim() || 'ኢትዮጵያ',
+                  stationEn: newCityStation.trim() || `${newCityNameEn.trim()} Bus Terminal`,
+                  stationAm: newCityStation.trim() || `${newCityNameAm.trim() || newCityNameEn.trim()} ተርሚናል`,
+                  taglineEn: `Served by ${company.name}`,
+                  taglineAm: `በ${company.nameAm} አገልግሎት የሚሰጥ`,
+                });
+                setRtDest(created.id);
+                setCitySavedMsg(`Added "${created.nameEn}" to your cities list. You can now select it in Routes below.`);
+                setNewCityNameEn('');
+                setNewCityNameAm('');
+                setNewCityRegion('');
+                setNewCityStation('');
+              }}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+            >
+              <div>
+                <label className="text-xs font-bold text-[#66736D] block mb-1">
+                  Town / City (English) *
+                </label>
+                <input
+                  required
+                  value={newCityNameEn}
+                  onChange={(e) => setNewCityNameEn(e.target.value)}
+                  placeholder="e.g. Shashemene"
+                  className="w-full px-3 py-2 rounded-xl border border-[#D4DDD8] text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-[#66736D] block mb-1">
+                  Town / City (Amharic)
+                </label>
+                <input
+                  value={newCityNameAm}
+                  onChange={(e) => setNewCityNameAm(e.target.value)}
+                  placeholder="ለምሳሌ ሻሸመኔ"
+                  className="w-full px-3 py-2 rounded-xl border border-[#D4DDD8] text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-[#66736D] block mb-1">Region</label>
+                <input
+                  value={newCityRegion}
+                  onChange={(e) => setNewCityRegion(e.target.value)}
+                  placeholder="Oromia Region"
+                  className="w-full px-3 py-2 rounded-xl border border-[#D4DDD8] text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-[#66736D] block mb-1">
+                  Bus Terminal
+                </label>
+                <input
+                  value={newCityStation}
+                  onChange={(e) => setNewCityStation(e.target.value)}
+                  placeholder="Central Station"
+                  className="w-full px-3 py-2 rounded-xl border border-[#D4DDD8] text-sm"
+                />
+              </div>
+              <Button type="submit" variant="gold">
+                <Plus className="h-4 w-4" /> Add Town
+              </Button>
+            </form>
+          </Card>
+
           <Card>
             <h2 className="text-lg font-extrabold text-[#182822] mb-4">Create New Route</h2>
             <form
@@ -462,7 +597,7 @@ export const CompanyPortal: React.FC = () => {
                   onChange={(e) => setRtOrigin(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-[#D4DDD8] text-sm"
                 >
-                  {CITIES.map((c) => (
+                  {cities.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.nameEn}
                     </option>
@@ -478,7 +613,7 @@ export const CompanyPortal: React.FC = () => {
                   onChange={(e) => setRtDest(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-[#D4DDD8] text-sm"
                 >
-                  {CITIES.map((c) => (
+                  {cities.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.nameEn}
                     </option>
@@ -547,16 +682,23 @@ export const CompanyPortal: React.FC = () => {
     }
 
     if (tab === 'departures') {
+      const passengerTicketPrice = Number(depBaseFare || 0) + COMMISSION_PER_TICKET_ETB;
       return (
         <div className="space-y-6">
           <Card>
-            <h2 className="text-lg font-extrabold text-[#182822] mb-4">
+            <h2 className="text-lg font-extrabold text-[#182822] mb-1">
               Schedule & Publish Departure
             </h2>
+            <p className="text-xs text-[#66736D] mb-4">
+              Set your company base fare — Guzo automatically adds the fixed <strong>50 ETB commission</strong> to display the final passenger ticket price (e.g., 1,950 ETB + 50 ETB = <strong>2,000 ETB</strong>).
+            </p>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                const rt = compRoutes[0] || routes[0];
+                const rt =
+                  compRoutes.find((r) => r.id === depRouteId) ||
+                  compRoutes[0] ||
+                  routes[0];
                 const bus = compVehicles[0] || vehicles[0];
                 addDeparture({
                   companyId: company.id,
@@ -565,26 +707,53 @@ export const CompanyPortal: React.FC = () => {
                   originCityId: rt.originCityId,
                   destCityId: rt.destCityId,
                   date: depDate,
+                  boardingTime: depBoardingTime,
                   departureTime: depTime,
-                  arrivalTime: '16:00',
+                  arrivalTime: depArrivalTime,
                   durationTextEn: `${rt.estimatedDurationHours}h`,
                   durationTextAm: `${rt.estimatedDurationHours} ሰዓት`,
                   departureStationEn: rt.departureStationEn,
                   departureStationAm: rt.departureStationAm,
-                  priceEtb: depPrice,
+                  baseFareEtb: depBaseFare,
+                  priceEtb: depBaseFare + COMMISSION_PER_TICKET_ETB,
                   category: bus.category,
                   amenities: bus.amenities,
-                  published: true,
+                  published: company.status === 'Approved',
                 });
               }}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
             >
+              <div>
+                <label className="text-xs font-bold text-[#66736D] block mb-1">Route</label>
+                <select
+                  value={depRouteId || compRoutes[0]?.id || ''}
+                  onChange={(e) => setDepRouteId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-[#D4DDD8] text-sm"
+                >
+                  {(compRoutes.length ? compRoutes : routes).map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {getCityName(r.originCityId, 'en')} → {getCityName(r.destCityId, 'en')}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label className="text-xs font-bold text-[#66736D] block mb-1">Date</label>
                 <input
                   type="date"
                   value={depDate}
                   onChange={(e) => setDepDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-[#D4DDD8] text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-[#66736D] block mb-1">
+                  Boarding Time
+                </label>
+                <input
+                  type="time"
+                  value={depBoardingTime}
+                  onChange={(e) => setDepBoardingTime(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-[#D4DDD8] text-sm"
                 />
               </div>
@@ -601,57 +770,169 @@ export const CompanyPortal: React.FC = () => {
               </div>
               <div>
                 <label className="text-xs font-bold text-[#66736D] block mb-1">
-                  Ticket Price (ETB)
+                  Arrival Time
                 </label>
                 <input
-                  type="number"
-                  value={depPrice}
-                  onChange={(e) => setDepPrice(Number(e.target.value))}
+                  type="time"
+                  value={depArrivalTime}
+                  onChange={(e) => setDepArrivalTime(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-[#D4DDD8] text-sm"
                 />
               </div>
-              <Button type="submit">Publish Departure</Button>
+              <div>
+                <label className="text-xs font-bold text-[#66736D] block mb-1">
+                  Your Base Fare (ETB)
+                </label>
+                <input
+                  type="number"
+                  min={100}
+                  step={50}
+                  value={depBaseFare}
+                  onChange={(e) => setDepBaseFare(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl border border-[#D4DDD8] text-sm font-bold"
+                />
+              </div>
+
+              <div className="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#EDF1EE]">
+                <div className="text-xs sm:text-sm text-[#182822] flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#F5F7F6] font-semibold">
+                    Company Fare: <strong>{formatEtb(depBaseFare)}</strong>
+                  </span>
+                  <span className="font-bold text-[#D62828]">+ 50 ETB Guzo Commission</span>
+                  <span className="font-bold text-[#66736D]">=</span>
+                  <span className="px-3 py-1 rounded-lg bg-[#E6F4ED] text-[#004D2C] font-extrabold">
+                    Passenger Ticket Price: {formatEtb(passengerTicketPrice)}
+                  </span>
+                </div>
+                <Button type="submit">Publish Departure</Button>
+              </div>
             </form>
           </Card>
 
           <div className="space-y-3">
             {compDepartures.map((d) => {
               const avail = d.seats.filter((s) => s.status === 'available').length;
+              const baseFare = d.baseFareEtb ?? d.priceEtb - COMMISSION_PER_TICKET_ETB;
+              const isEditing = editingDepId === d.id;
               return (
-                <Card
-                  key={d.id}
-                  className="flex flex-wrap items-center justify-between gap-4"
-                >
-                  <div>
-                    <p className="font-extrabold text-[#182822]">
-                      {getCityName(d.originCityId, lang)} →{' '}
-                      {getCityName(d.destCityId, lang)} • {d.date} ({d.departureTime})
-                    </p>
-                    <p className="text-xs text-[#66736D]">
-                      {d.category} • {avail} / 50 seats open •{' '}
-                      <strong className="text-[#004D2C]">{formatEtb(d.priceEtb)}</strong>
-                    </p>
+                <Card key={d.id} className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <p className="font-extrabold text-[#182822]">
+                        {getCityName(d.originCityId, lang)} →{' '}
+                        {getCityName(d.destCityId, lang)} • {d.date}
+                      </p>
+                      <p className="text-xs text-[#66736D] mt-0.5">
+                        Boarding: <strong>{d.boardingTime || '05:00'}</strong> • Departure:{' '}
+                        <strong>{d.departureTime}</strong> • Arrival:{' '}
+                        <strong>{d.arrivalTime}</strong> • {avail} / 50 open
+                      </p>
+                      <p className="text-xs mt-1">
+                        Your Fare: <strong>{formatEtb(baseFare)}</strong> +{' '}
+                        <span className="text-[#D62828] font-semibold">50 ETB fee</span> ={' '}
+                        <strong className="text-[#004D2C]">
+                          {formatEtb(d.priceEtb)} Passenger Price
+                        </strong>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={d.published ? 'Published' : 'Draft'} />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setEditingDepId(isEditing ? null : d.id);
+                          setEditBoarding(d.boardingTime || '05:00');
+                          setEditDeparture(d.departureTime);
+                          setEditArrival(d.arrivalTime);
+                          setEditBaseFare(baseFare);
+                        }}
+                      >
+                        {isEditing ? 'Cancel' : 'Edit Time / Price'}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setManagedDepId(d.id);
+                          setTab('seats');
+                        }}
+                      >
+                        Manage 50 Seats
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => toggleDeparturePublished(d.id)}
+                      >
+                        {d.published ? 'Unpublish' : 'Publish'}
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={d.published ? 'Published' : 'Draft'} />
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setManagedDepId(d.id);
-                        setTab('seats');
-                      }}
-                    >
-                      Manage 50 Seats
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => toggleDeparturePublished(d.id)}
-                    >
-                      {d.published ? 'Unpublish' : 'Publish'}
-                    </Button>
-                  </div>
+
+                  {isEditing && (
+                    <div className="pt-3 border-t border-[#EDF1EE] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                      <div>
+                        <label className="text-[11px] font-bold text-[#66736D] block mb-1">
+                          Boarding Time
+                        </label>
+                        <input
+                          type="time"
+                          value={editBoarding}
+                          onChange={(e) => setEditBoarding(e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-xl border border-[#D4DDD8] text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-[#66736D] block mb-1">
+                          Departure Time
+                        </label>
+                        <input
+                          type="time"
+                          value={editDeparture}
+                          onChange={(e) => setEditDeparture(e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-xl border border-[#D4DDD8] text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-[#66736D] block mb-1">
+                          Arrival Time
+                        </label>
+                        <input
+                          type="time"
+                          value={editArrival}
+                          onChange={(e) => setEditArrival(e.target.value)}
+                          className="w-full px-3 py-1.5 rounded-xl border border-[#D4DDD8] text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-[#66736D] block mb-1">
+                          Base Fare (+50 = {formatEtb(editBaseFare + COMMISSION_PER_TICKET_ETB)})
+                        </label>
+                        <input
+                          type="number"
+                          value={editBaseFare}
+                          onChange={(e) => setEditBaseFare(Number(e.target.value))}
+                          className="w-full px-3 py-1.5 rounded-xl border border-[#D4DDD8] text-sm font-bold"
+                        />
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          updateDeparture(d.id, {
+                            boardingTime: editBoarding,
+                            departureTime: editDeparture,
+                            arrivalTime: editArrival,
+                            baseFareEtb: editBaseFare,
+                            priceEtb: editBaseFare + COMMISSION_PER_TICKET_ETB,
+                          });
+                          setEditingDepId(null);
+                        }}
+                      >
+                        Save Changes
+                      </Button>
+                    </div>
+                  )}
                 </Card>
               );
             })}
@@ -873,27 +1154,118 @@ export const CompanyPortal: React.FC = () => {
     if (tab === 'commissions' || tab === 'payouts' || tab === 'payments' || tab === 'reports') {
       return (
         <div className="space-y-6">
+          {/* Payment Options Manager */}
+          {tab === 'payments' && (
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 className="text-lg font-extrabold text-[#182822]">
+                    Company Payment Options
+                  </h2>
+                  <p className="text-xs text-[#66736D]">
+                    Configure which Ethiopian banks and mobile wallets passengers can use to pay for {company.name}.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    updateCompanyPaymentAccounts(company.id, draftPayments);
+                    setPaymentSavedMsg('Payment options saved for ' + company.name);
+                  }}
+                >
+                  Save Payment Options
+                </Button>
+              </div>
+              {paymentSavedMsg && (
+                <div className="mb-4">
+                  <AlertBanner
+                    type="success"
+                    message={paymentSavedMsg}
+                    action={
+                      <Button variant="ghost" size="sm" onClick={() => setPaymentSavedMsg(null)}>
+                        Dismiss
+                      </Button>
+                    }
+                  />
+                </div>
+              )}
+              <div className="space-y-3">
+                {PAYMENT_PROVIDERS.map((p) => {
+                  const acc = draftPayments.find((a) => a.provider === p.id) || {
+                    provider: p.id,
+                    accountName: company.name,
+                    accountNumber: '',
+                    enabled: false,
+                  };
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F8FAF9] border border-[#E2E8E4]"
+                    >
+                      <div className="flex items-center gap-3 min-w-[200px]">
+                        <PaymentProviderBadge id={p.id} />
+                        <div>
+                          <p className="font-bold text-sm text-[#182822]">{p.name}</p>
+                          <p className="text-[11px] text-[#66736D]">{p.subtitle}</p>
+                        </div>
+                      </div>
+                      <input
+                        value={acc.accountNumber}
+                        onChange={(e) =>
+                          setDraftPayments((prev) =>
+                            prev.map((x) =>
+                              x.provider === p.id ? { ...x, accountNumber: e.target.value } : x
+                            )
+                          )
+                        }
+                        placeholder="Account / Phone number"
+                        className="flex-1 px-3 py-2 rounded-xl border border-[#D4DDD8] bg-white text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraftPayments((prev) =>
+                            prev.map((x) =>
+                              x.provider === p.id ? { ...x, enabled: !x.enabled } : x
+                            )
+                          )
+                        }
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                          acc.enabled
+                            ? 'bg-[#006B3C] text-white'
+                            : 'bg-[#E5E8E6] text-[#66736D]'
+                        }`}
+                      >
+                        {acc.enabled ? 'Enabled' : 'Disabled'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+
           {/* Exact Commission Rule Explanation Card */}
           <Card className="bg-gradient-to-r from-[#004D2C] to-[#006B3C] text-white border-0">
             <h2 className="text-xl font-extrabold">
-              Fixed Commission Model: 50 ETB per Confirmed Online Ticket
+              Fixed Commission Model: 50 ETB per Guzo Online Ticket
             </h2>
             <p className="text-xs sm:text-sm text-emerald-100 mt-1">
-              Physical station sales carry 0 ETB commission. Online ticket payouts deduct exactly 50 ETB per seat.
+              Physical station sales carry 0 ETB commission. For every ticket sold through Guzo, your fare + 50 ETB Guzo commission = passenger ticket price.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
               <div className="bg-white/10 rounded-xl p-4">
-                <p className="text-xs font-bold text-[#F5C242]">Example: 1 Ticket @ 1,000 ETB</p>
+                <p className="text-xs font-bold text-[#F5C242]">Example: Addis Ababa → Jimma</p>
                 <p className="text-sm mt-1">
-                  Gross: 1,000 ETB • Commission: <strong>50 ETB</strong> • Company Share:{' '}
-                  <strong>950 ETB</strong>
+                  Your Fare: <strong>1,950 ETB</strong> + Commission: <strong>50 ETB</strong> ={' '}
+                  Passenger Pays: <strong>2,000 ETB</strong>
                 </p>
               </div>
               <div className="bg-white/10 rounded-xl p-4">
-                <p className="text-xs font-bold text-[#F5C242]">Example: 4 Tickets @ 1,000 ETB</p>
+                <p className="text-xs font-bold text-[#F5C242]">Your Commission Due to Guzo</p>
                 <p className="text-sm mt-1">
-                  Gross: 4,000 ETB • Commission: <strong>200 ETB</strong> • Company Share:{' '}
-                  <strong>3,800 ETB</strong>
+                  Online Tickets Sold: <strong>{metrics.onlineTicketCount}</strong> × 50 ETB ={' '}
+                  <strong>{formatEtb(metrics.commissionTotal)}</strong>
                 </p>
               </div>
             </div>
@@ -989,6 +1361,17 @@ export const CompanyPortal: React.FC = () => {
       </Card>
     );
   };
+
+  if (!isAuthenticated) {
+    return (
+      <CompanyAuthGate
+        onAuthenticated={(compId) => {
+          setActiveCompanyId(compId);
+          setIsAuthenticated(true);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-[calc(100vh-40px)] flex bg-[#F5F7F6]">
@@ -1090,6 +1473,13 @@ export const CompanyPortal: React.FC = () => {
               </button>
             </div>
             <StatusBadge status={company.status} />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsAuthenticated(false)}
+            >
+              Sign Out
+            </Button>
           </div>
         </header>
 
