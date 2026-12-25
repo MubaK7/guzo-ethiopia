@@ -85,7 +85,7 @@ export const CheckoutPage: React.FC = () => {
 
   return (
     <div className="min-h-[80vh]">
-      <BookingStepper step={4} lang={lang} />
+      <BookingStepper step={5} lang={lang} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         <button
@@ -387,7 +387,9 @@ export const ConfirmationAndTicketPage: React.FC<{ isTicketView?: boolean }> = (
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10">
+    <div>
+      {!isTicketView && <div className="no-print"><BookingStepper step={6} lang={lang} /></div>}
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10">
       {!isTicketView && (
         <div className="no-print text-center mb-8">
           <div className="mx-auto h-16 w-16 rounded-full bg-[#E6F4ED] text-[#006B3C] flex items-center justify-center mb-3 ring-8 ring-[#E6F4ED]/60">
@@ -553,6 +555,7 @@ export const ConfirmationAndTicketPage: React.FC<{ isTicketView?: boolean }> = (
         >
           {t(lang, 'viewMyBookings')}
         </Button>
+      </div>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import React from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AppProvider, useApp } from './context/AppContext';
 import {
   PassengerFooter,
@@ -21,6 +22,7 @@ import {
 } from './components/passenger/AccountAndPages';
 import { CompanyPortal } from './components/company/CompanyPortal';
 import { AdminPortal } from './components/admin/AdminPortal';
+import { EASE_CORPORATE } from './components/MotionPrimitives';
 
 const AppShell: React.FC = () => {
   const { portal, passengerPage, lang } = useApp();
@@ -61,17 +63,31 @@ const AppShell: React.FC = () => {
   };
 
   return (
-    <div lang={lang} className="min-h-screen flex flex-col bg-[#F5F7F6] text-[#182822]">
-      {portal === 'passenger' && (
-        <>
-          <PassengerHeader />
-          <main className="flex-1">{renderPassengerPage()}</main>
-          <PassengerFooter />
-        </>
-      )}
-      {portal === 'company' && <CompanyPortal />}
-      {portal === 'admin' && <AdminPortal />}
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div lang={lang} className="min-h-screen flex flex-col bg-[#F4F6F5] text-[#14211C]">
+        {portal === 'passenger' && (
+          <>
+            <PassengerHeader />
+            <main className="flex-1">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={passengerPage}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.24, ease: EASE_CORPORATE }}
+                >
+                  {renderPassengerPage()}
+                </motion.div>
+              </AnimatePresence>
+            </main>
+            <PassengerFooter />
+          </>
+        )}
+        {portal === 'company' && <CompanyPortal />}
+        {portal === 'admin' && <AdminPortal />}
+      </div>
+    </MotionConfig>
   );
 };
 

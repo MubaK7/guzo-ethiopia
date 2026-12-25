@@ -288,16 +288,16 @@ export const MiniBarChart: React.FC<{
 };
 
 export const BookingStepper: React.FC<{
-  step: 1 | 2 | 3 | 4;
+  step: 1 | 2 | 3 | 4 | 5 | 6;
   lang: 'en' | 'am';
 }> = ({ step, lang }) => {
   const steps =
     lang === 'am'
-      ? ['መስመር ምረጥ', 'መቀመጫ ምረጥ', 'የተሳፋሪ መረጃ', 'ክፍያ እና ትኬት']
-      : ['Select Bus', 'Choose Seats', 'Passenger Details', 'Payment & Ticket'];
+      ? ['ጉዞ ምረጥ', 'መቀመጫ ምረጥ', 'የተሳፋሪ መረጃ', 'ክለሳ', 'ክፍያ', 'ማረጋገጫ']
+      : ['Journey', 'Seats', 'Passengers', 'Review', 'Payment', 'Confirmation'];
 
   return (
-    <div className="bg-white border-b border-[#E2E8E4]">
+    <div className="bg-white border-b border-[#E0E6E2]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between overflow-x-auto gap-2">
         {steps.map((label, idx) => {
           const num = idx + 1;
@@ -307,30 +307,30 @@ export const BookingStepper: React.FC<{
             <React.Fragment key={label}>
               <div className="flex items-center gap-2 shrink-0">
                 <span
-                  className={`h-6 w-6 rounded-full text-xs font-bold flex items-center justify-center ${
+                  className={`h-6 w-6 rounded-full text-[11px] font-bold flex items-center justify-center transition-all ${
                     active
                       ? 'bg-[#006B3C] text-white ring-4 ring-[#006B3C]/15'
                       : done
-                      ? 'bg-[#F5C242] text-[#182822]'
-                      : 'bg-[#EDF2EF] text-[#66736D]'
+                      ? 'bg-[#F5C242] text-[#14211C]'
+                      : 'bg-[#EDF2EF] text-[#5C6B64]'
                   }`}
                 >
                   {num}
                 </span>
                 <span
-                  className={`text-xs sm:text-sm font-semibold ${
+                  className={`text-xs font-semibold ${
                     active
-                      ? 'text-[#004D2C]'
+                      ? 'text-[#004D2C] font-bold'
                       : done
-                      ? 'text-[#182822]'
-                      : 'text-[#66736D]'
+                      ? 'text-[#14211C]'
+                      : 'text-[#5C6B64]'
                   }`}
                 >
                   {label}
                 </span>
               </div>
               {idx < steps.length - 1 && (
-                <ChevronRight className="h-4 w-4 text-[#C3CEC8] shrink-0" />
+                <ChevronRight className="h-3.5 w-3.5 text-[#C1CCC6] shrink-0" />
               )}
             </React.Fragment>
           );

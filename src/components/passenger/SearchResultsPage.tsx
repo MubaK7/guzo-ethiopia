@@ -53,7 +53,7 @@ export const SearchResultsPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<'all' | BusCategory>('all');
   const [timeWindow, setTimeWindow] = useState<'all' | 'morning' | 'afternoon' | 'evening'>('all');
   const [minSeats, setMinSeats] = useState<number>(searchQuery.passengers || 1);
-  const [sortBy, setSortBy] = useState<'price' | 'time'>('price');
+  const [sortBy, setSortBy] = useState<'price' | 'time' | 'duration'>('price');
 
   useEffect(() => {
     setLoading(true);
@@ -86,11 +86,17 @@ export const SearchResultsPage: React.FC = () => {
         if (timeWindow === 'evening' && hour < 18) return false;
         return true;
       })
-      .sort((a, b) =>
-        sortBy === 'price'
-          ? a.priceEtb - b.priceEtb
-          : a.departureTime.localeCompare(b.departureTime)
-      );
+      .sort((a, b) => {
+        if (sortBy === 'price') return a.priceEtb - b.priceEtb;
+        if (sortBy === 'time') return a.departureTime.localeCompare(b.departureTime);
+        const parseMinutes = (tStr: string) => {
+          const [h, m] = tStr.split(':').map(Number);
+          return h * 60 + m;
+        };
+        const durA = parseMinutes(a.arrivalTime) - parseMinutes(a.departureTime);
+        const durB = parseMinutes(b.arrivalTime) - parseMinutes(b.departureTime);
+        return durA - durB;
+      });
   }, [
     departures,
     approvedCompanyIds,
@@ -422,6 +428,17 @@ export const SearchResultsPage: React.FC = () => {
                 }`}
               >
                 {t(lang, 'earliestDeparture')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortBy('duration')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                  sortBy === 'duration'
+                    ? 'bg-[#006B3C] text-white'
+                    : 'bg-[#F5F7F6] text-[#182822] hover:bg-[#E8F3ED]'
+                }`}
+              >
+                {lang === 'am' ? 'አጭር ጉዞ' : 'Shortest Journey'}
               </button>
             </div>
           </div>
